@@ -35,6 +35,7 @@ export default async function HomePage() {
       hourlyRate: true,
       availability: true,
       introVideoUrl: true,
+      avatarUrl: true,
       user: {
         select: {
           name: true,
@@ -67,6 +68,7 @@ export default async function HomePage() {
     hourlyRate: f.hourlyRate,
     availability: f.availability,
     introVideoUrl: f.introVideoUrl,
+    avatarUrl: f.avatarUrl,
     user: f.user,
     verifications: f.verifications,
     verifiedProjectCount: f._count.portfolioProjects,

@@ -53,6 +53,7 @@ async function main() {
           hourlyRate: 125,
           availability: "AVAILABLE",
           introVideoUrl: "https://www.youtube.com/watch?v=M7lc1UVf-VE",
+          avatarUrl: "https://i.pravatar.cc/256?img=47",
           verifications: {
             create: [
               {
@@ -136,6 +137,7 @@ async function main() {
           hourlyRate: 110,
           availability: "AVAILABLE",
           introVideoUrl: "https://www.loom.com/share/66a2b91e52e24d6f8b3c11d4a72f9c01",
+          avatarUrl: "https://i.pravatar.cc/256?img=12",
           verifications: {
             create: [
               {

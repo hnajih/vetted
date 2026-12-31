@@ -5,6 +5,7 @@ import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { VerifiedPlatformBadge } from "@/components/platform-badge";
+import { FreelancerAvatar } from "@/components/freelancer-avatar";
 import { cn } from "@/lib/utils";
 
 export interface PublicFreelancerSummary {
@@ -16,6 +17,7 @@ export interface PublicFreelancerSummary {
   hourlyRate: number;
   availability: Availability;
   introVideoUrl: string | null;
+  avatarUrl: string | null;
   user: {
     name: string | null;
     image: string | null;
@@ -33,12 +35,6 @@ export function FreelancerCard({
   freelancer: PublicFreelancerSummary;
 }) {
   const displayName = freelancer.user.name || freelancer.username;
-  const initials = displayName
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
 
   // Deduplicate platform badges by platform type for clean card display
   const uniquePlatforms = Array.from(
@@ -50,9 +46,11 @@ export function FreelancerCard({
       <CardHeader className="space-y-3 pb-3">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-sm font-semibold text-foreground">
-              {initials}
-            </div>
+            <FreelancerAvatar
+              src={freelancer.avatarUrl || freelancer.user.image}
+              name={displayName}
+              className="size-11"
+            />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <Link

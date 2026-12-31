@@ -16,6 +16,8 @@ import {
   VerifiedProjectBadge,
 } from "@/components/platform-badge";
 import { InquiryModal } from "@/components/inquiry-modal";
+import { FreelancerAvatar } from "@/components/freelancer-avatar";
+import { IntroVideoEmbed } from "@/components/intro-video-embed";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -43,6 +45,7 @@ export default async function PublicFreelancerProfilePage({
       hourlyRate: true,
       availability: true,
       introVideoUrl: true,
+      avatarUrl: true,
       user: {
         select: {
           name: true,
@@ -100,13 +103,6 @@ export default async function PublicFreelancerProfilePage({
   }
 
   const displayName = profile.user.name || profile.username;
-  const initials = displayName
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
   const embedVideoUrl = getSafeVideoEmbedUrl(profile.introVideoUrl);
 
   return (
@@ -125,9 +121,12 @@ export default async function PublicFreelancerProfilePage({
       <div className="rounded-2xl border border-border/80 bg-card p-6 shadow-2xs sm:p-8">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-start">
           <div className="flex items-start gap-4">
-            <div className="flex size-16 shrink-0 items-center justify-center rounded-2xl border border-border bg-muted text-xl font-semibold text-foreground">
-              {initials}
-            </div>
+            <FreelancerAvatar
+              src={profile.avatarUrl || profile.user.image}
+              name={displayName}
+              className="size-16"
+              fallbackClassName="text-xl"
+            />
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
@@ -210,7 +209,7 @@ export default async function PublicFreelancerProfilePage({
         {/* Bio & Skills */}
         <div className="grid gap-8 md:grid-cols-3">
           <div className="space-y-2.5 md:col-span-2">
-            <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+            <h2 className="font-sans text-xs font-semibold tracking-wider text-muted-foreground uppercase">
               About
             </h2>
             <p className="whitespace-pre-line text-sm leading-relaxed text-foreground/90">
@@ -219,7 +218,7 @@ export default async function PublicFreelancerProfilePage({
           </div>
 
           <div className="space-y-2.5">
-            <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+            <h2 className="font-sans text-xs font-semibold tracking-wider text-muted-foreground uppercase">
               Core Skills & Stack
             </h2>
             <div className="flex flex-wrap gap-1.5">
@@ -246,17 +245,11 @@ export default async function PublicFreelancerProfilePage({
               60-Second Video Introduction
             </h2>
           </div>
-          <div className="overflow-hidden rounded-2xl border border-border/80 bg-black shadow-2xs">
-            <div className="aspect-video w-full">
-              <iframe
-                src={embedVideoUrl}
-                title={`${displayName} intro video`}
-                className="h-full w-full border-0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
-          </div>
+          <IntroVideoEmbed
+            embedUrl={embedVideoUrl}
+            sourceUrl={profile.introVideoUrl}
+            title={`${displayName} intro video`}
+          />
         </section>
       )}
 
