@@ -9,6 +9,10 @@ A vetted, zero-fee independent talent directory built with **Next.js (App Router
    docker compose up -d
    ```
 2. **Sync Prisma Schema & Seed Sample Data:**
+   > **Upgrading an existing database with `REPLIED` inquiries:** Run this one-off rename before `db push`:
+   > ```bash
+   > printf 'ALTER TYPE "InquiryStatus" RENAME VALUE '\''REPLIED'\'' TO '\''ACCEPTED'\'';\n' | npx prisma db execute --stdin --schema prisma/schema.prisma
+   > ```
    ```bash
    npx prisma db push
    npx prisma db seed

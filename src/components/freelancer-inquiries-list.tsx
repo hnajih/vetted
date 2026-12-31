@@ -9,9 +9,17 @@ import {
   CheckCircle2,
   ExternalLink,
   Inbox,
+  XCircle,
 } from "lucide-react";
 import type { InquiryStatus } from "@prisma/client";
-import { updateInquiryStatusAction } from "@/app/actions/freelancer";
+import {
+  respondToInquiryAction,
+  updateInquiryStatusAction,
+} from "@/app/actions/freelancer";
+import {
+  AcceptInquiryDialog,
+  type SharedContactPreview,
+} from "@/components/accept-inquiry-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +29,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 export interface FreelancerInquiryItem {
   id: string;
@@ -28,6 +37,8 @@ export interface FreelancerInquiryItem {
   timeline: string;
   scope: string;
   status: InquiryStatus;
+  freelancerNote: string | null;
+  respondedAt: string | null;
   createdAt: string;
   client: {
     companyName: string;
@@ -39,18 +50,37 @@ export interface FreelancerInquiryItem {
 
 export function FreelancerInquiriesList({
   inquiries,
+  sharedContact,
 }: {
   inquiries: FreelancerInquiryItem[];
+  sharedContact: SharedContactPreview;
 }) {
   const router = useRouter();
   const [pendingId, setPendingId] = React.useState<string | null>(null);
 
-  const handleStatusChange = async (
-    inquiryId: string,
-    status: InquiryStatus
-  ) => {
+  const handleDecline = async (inquiryId: string) => {
     setPendingId(inquiryId);
-    const res = await updateInquiryStatusAction({ inquiryId, status });
+    const res = await respondToInquiryAction({
+      inquiryId,
+      decision: "DECLINED",
+    });
+    setPendingId(null);
+
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+
+    toast.success(res.message);
+    router.refresh();
+  };
+
+  const handleArchive = async (inquiryId: string) => {
+    setPendingId(inquiryId);
+    const res = await updateInquiryStatusAction({
+      inquiryId,
+      status: "ARCHIVED",
+    });
     setPendingId(null);
 
     if (!res.ok) {
@@ -69,7 +99,7 @@ export function FreelancerInquiriesList({
           Incoming Client Inquiries ({inquiries.length})
         </CardTitle>
         <CardDescription>
-          Direct zero-fee hiring leads from onboarded clients with verified company websites or LinkedIn profiles.
+          Direct zero-fee hiring leads from onboarded clients with verified company websites or LinkedIn profiles. Accept an inquiry to automatically reveal your contact email and booking link.
         </CardDescription>
       </CardHeader>
 
@@ -99,27 +129,33 @@ export function FreelancerInquiriesList({
                         <Building2 className="size-4 text-muted-foreground" />
                         {inq.client.companyName}
                       </span>
-                      {inq.client.contactName && (
+                      {inq.client.contactName ? (
                         <span className="text-xs text-muted-foreground">
                           · {inq.client.contactName}
                         </span>
-                      )}
+                      ) : null}
                       <Badge
                         variant={
                           inq.status === "NEW"
                             ? "default"
-                            : inq.status === "REPLIED"
+                            : inq.status === "ACCEPTED"
                               ? "secondary"
                               : "outline"
                         }
-                        className="text-[10px]"
+                        className={cn(
+                          "text-[10px]",
+                          inq.status === "ACCEPTED" &&
+                            "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+                          inq.status === "DECLINED" &&
+                            "border-destructive/30 text-muted-foreground"
+                        )}
                       >
                         {inq.status}
                       </Badge>
                     </div>
 
                     <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs">
-                      {inq.client.websiteUrl && (
+                      {inq.client.websiteUrl ? (
                         <a
                           href={inq.client.websiteUrl}
                           target="_blank"
@@ -129,8 +165,8 @@ export function FreelancerInquiriesList({
                           <span>Company Website</span>
                           <ExternalLink className="size-3" />
                         </a>
-                      )}
-                      {inq.client.linkedinUrl && (
+                      ) : null}
+                      {inq.client.linkedinUrl ? (
                         <a
                           href={inq.client.linkedinUrl}
                           target="_blank"
@@ -140,7 +176,7 @@ export function FreelancerInquiriesList({
                           <span>Client LinkedIn</span>
                           <ExternalLink className="size-3" />
                         </a>
-                      )}
+                      ) : null}
                       <span className="text-muted-foreground">
                         Received {new Date(inq.createdAt).toLocaleDateString()}
                       </span>
@@ -148,30 +184,45 @@ export function FreelancerInquiriesList({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {inq.status !== "REPLIED" && (
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="outline"
-                        disabled={pendingId === inq.id}
-                        onClick={() => handleStatusChange(inq.id, "REPLIED")}
-                      >
-                        <CheckCircle2 className="mr-1 size-3" />
-                        Mark Replied
-                      </Button>
-                    )}
-                    {inq.status !== "ARCHIVED" && (
+                    {inq.status === "NEW" ? (
+                      <>
+                        <AcceptInquiryDialog
+                          inquiryId={inq.id}
+                          companyName={inq.client.companyName}
+                          contactName={inq.client.contactName}
+                          sharedContact={sharedContact}
+                          disabled={pendingId === inq.id}
+                        />
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          disabled={pendingId === inq.id}
+                          onClick={() => handleDecline(inq.id)}
+                        >
+                          <XCircle className="mr-1 size-3" />
+                          Decline
+                        </Button>
+                      </>
+                    ) : null}
+
+                    {(inq.status === "ACCEPTED" || inq.status === "DECLINED") ? (
                       <Button
                         type="button"
                         size="xs"
                         variant="ghost"
                         disabled={pendingId === inq.id}
-                        onClick={() => handleStatusChange(inq.id, "ARCHIVED")}
+                        title={
+                          inq.status === "ACCEPTED"
+                            ? "Archiving removes your unlocked contact details from the client's dashboard"
+                            : "Archive inquiry"
+                        }
+                        onClick={() => handleArchive(inq.id)}
                       >
                         <Archive className="mr-1 size-3" />
                         Archive
                       </Button>
-                    )}
+                    ) : null}
                   </div>
                 </div>
 
@@ -187,6 +238,25 @@ export function FreelancerInquiriesList({
                 <p className="mt-3 whitespace-pre-line text-xs leading-relaxed text-foreground/90">
                   {inq.scope}
                 </p>
+
+                {inq.status === "ACCEPTED" ? (
+                  <div className="mt-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2.5 text-xs">
+                    <div className="flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-300">
+                      <CheckCircle2 className="size-3.5 shrink-0" />
+                      <span>
+                        Contact details revealed to {inq.client.companyName}
+                      </span>
+                    </div>
+                    {inq.freelancerNote ? (
+                      <p className="mt-1.5 whitespace-pre-line text-muted-foreground">
+                        <span className="font-medium text-foreground">
+                          Your note:
+                        </span>{" "}
+                        &ldquo;{inq.freelancerNote}&rdquo;
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             ))}
           </div>

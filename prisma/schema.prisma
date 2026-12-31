@@ -39,7 +39,8 @@ enum ProjectVerificationStatus {
 
 enum InquiryStatus {
   NEW
-  REPLIED
+  ACCEPTED
+  DECLINED
   ARCHIVED
 }
 
@@ -88,6 +89,9 @@ model FreelancerProfile {
   availability  Availability @default(AVAILABLE)
   introVideoUrl String?
   avatarUrl     String?
+  // PRIVATE: Never shown publicly; only revealed to clients after an inquiry is ACCEPTED.
+  bookingUrl         String?
+  directContactEmail String?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
@@ -147,14 +151,16 @@ model ClientProfile {
 }
 
 model Inquiry {
-  id           String        @id @default(cuid())
-  clientId     String
-  freelancerId String
-  budgetRange  String
-  timeline     String
-  scope        String        @db.Text
-  status       InquiryStatus @default(NEW)
-  createdAt    DateTime      @default(now())
+  id             String        @id @default(cuid())
+  clientId       String
+  freelancerId   String
+  budgetRange    String
+  timeline       String
+  scope          String        @db.Text
+  status         InquiryStatus @default(NEW)
+  freelancerNote String?       @db.Text
+  respondedAt    DateTime?
+  createdAt      DateTime      @default(now())
 
   client     ClientProfile     @relation(fields: [clientId], references: [id], onDelete: Cascade)
   freelancer FreelancerProfile @relation(fields: [freelancerId], references: [id], onDelete: Cascade)

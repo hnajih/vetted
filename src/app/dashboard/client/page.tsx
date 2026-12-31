@@ -1,9 +1,17 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowUpRight, Compass, Send } from "lucide-react";
+import {
+  ArrowUpRight,
+  Calendar,
+  Compass,
+  Mail,
+  Send,
+  Unlock,
+} from "lucide-react";
 import { auth, getDashboardPathForRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { ClientProfileForm } from "@/components/client-profile-form";
+import { CopyButton } from "@/components/copy-button";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -27,15 +35,28 @@ export default async function ClientDashboardPage() {
     redirect(getDashboardPathForRole(session.user.role));
   }
 
+  // SECURITY: Base inquiry query strictly omits freelancer bookingUrl,
+  // directContactEmail, user.email, and freelancerNote so non-ACCEPTED inquiries
+  // never load private contact details from the database.
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: {
       name: true,
       clientProfile: {
-        include: {
+        select: {
+          id: true,
+          companyName: true,
+          websiteUrl: true,
+          linkedinUrl: true,
           inquiries: {
             orderBy: { createdAt: "desc" },
-            include: {
+            select: {
+              id: true,
+              budgetRange: true,
+              timeline: true,
+              scope: true,
+              status: true,
+              createdAt: true,
               freelancer: {
                 select: {
                   username: true,
@@ -56,6 +77,42 @@ export default async function ClientDashboardPage() {
   const cp = user?.clientProfile;
   const isOnboarded = Boolean(cp && (cp.websiteUrl || cp.linkedinUrl));
   const inquiries = cp?.inquiries ?? [];
+
+  // SECURITY: Query private contact fields ONLY for inquiries with status === "ACCEPTED".
+  const unlockedRows = cp
+    ? await prisma.inquiry.findMany({
+        where: {
+          clientId: cp.id,
+          status: "ACCEPTED",
+        },
+        select: {
+          id: true,
+          freelancerNote: true,
+          freelancer: {
+            select: {
+              bookingUrl: true,
+              directContactEmail: true,
+              user: {
+                select: {
+                  email: true,
+                },
+              },
+            },
+          },
+        },
+      })
+    : [];
+
+  const unlockedById = new Map(
+    unlockedRows.map((row) => [
+      row.id,
+      {
+        freelancerNote: row.freelancerNote,
+        bookingUrl: row.freelancer.bookingUrl,
+        email: row.freelancer.directContactEmail ?? row.freelancer.user.email,
+      },
+    ])
+  );
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
@@ -98,7 +155,7 @@ export default async function ClientDashboardPage() {
               Sent Direct Inquiries ({inquiries.length})
             </CardTitle>
             <CardDescription>
-              Track the status of your direct project proposals across vetted specialists.
+              Track the status of your direct project proposals across vetted specialists. Once a freelancer accepts, their direct email and booking link unlock automatically below.
             </CardDescription>
           </CardHeader>
 
@@ -127,10 +184,18 @@ export default async function ClientDashboardPage() {
                 {inquiries.map((inq) => {
                   const freelancerName =
                     inq.freelancer.user.name || `@${inq.freelancer.username}`;
+                  const unlocked =
+                    inq.status === "ACCEPTED"
+                      ? unlockedById.get(inq.id)
+                      : undefined;
+
                   return (
                     <div
                       key={inq.id}
-                      className="rounded-xl border border-border/80 bg-muted/20 p-4"
+                      className={cn(
+                        "rounded-xl border border-border/80 bg-muted/20 p-4",
+                        unlocked && "border-emerald-500/35"
+                      )}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
@@ -154,18 +219,26 @@ export default async function ClientDashboardPage() {
                         <div className="flex items-center gap-2">
                           <Badge
                             variant={
-                              inq.status === "REPLIED"
+                              inq.status === "ACCEPTED"
                                 ? "default"
                                 : inq.status === "NEW"
                                   ? "secondary"
                                   : "outline"
                             }
+                            className={cn(
+                              inq.status === "ACCEPTED" &&
+                                "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+                              inq.status === "DECLINED" &&
+                                "border-destructive/30 text-muted-foreground"
+                            )}
                           >
                             {inq.status === "NEW"
                               ? "Sent · Awaiting Reply"
-                              : inq.status === "REPLIED"
-                                ? "Freelancer Replied"
-                                : "Archived"}
+                              : inq.status === "ACCEPTED"
+                                ? "Accepted · Contact Unlocked"
+                                : inq.status === "DECLINED"
+                                  ? "Declined"
+                                  : "Archived"}
                           </Badge>
                           <span className="text-[11px] text-muted-foreground">
                             {new Date(inq.createdAt).toLocaleDateString()}
@@ -185,6 +258,69 @@ export default async function ClientDashboardPage() {
                       <p className="mt-3 whitespace-pre-line text-xs leading-relaxed text-foreground/90">
                         {inq.scope}
                       </p>
+
+                      {unlocked ? (
+                        <div className="mt-4 space-y-3 rounded-xl border border-emerald-500/35 bg-emerald-500/5 p-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                              <Unlock className="size-3.5" />
+                              <span>Contact Unlocked</span>
+                            </div>
+                            <span className="text-[11px] text-muted-foreground">
+                              0% platform fees — connect directly off-platform
+                            </span>
+                          </div>
+
+                          {unlocked.freelancerNote ? (
+                            <blockquote className="rounded-lg border border-emerald-500/20 bg-background/80 px-3 py-2.5 text-xs leading-relaxed text-foreground/90">
+                              <div className="mb-0.5 text-[11px] font-medium text-muted-foreground">
+                                Note from {freelancerName}
+                              </div>
+                              <p className="whitespace-pre-line">
+                                &ldquo;{unlocked.freelancerNote}&rdquo;
+                              </p>
+                            </blockquote>
+                          ) : null}
+
+                          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                            <div className="flex flex-wrap items-center gap-2 text-xs">
+                              <span className="inline-flex items-center gap-1.5 font-medium text-muted-foreground">
+                                <Mail className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                                <span>Direct Email:</span>
+                              </span>
+                              <a
+                                href={`mailto:${unlocked.email}`}
+                                className="font-semibold text-foreground underline underline-offset-2 hover:text-emerald-700 dark:hover:text-emerald-300"
+                              >
+                                {unlocked.email}
+                              </a>
+                              <CopyButton
+                                value={unlocked.email}
+                                label={`Copy ${freelancerName}'s email`}
+                              />
+                            </div>
+
+                            {unlocked.bookingUrl ? (
+                              <a
+                                href={unlocked.bookingUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={cn(
+                                  buttonVariants({
+                                    variant: "default",
+                                    size: "sm",
+                                  }),
+                                  "w-fit gap-1.5"
+                                )}
+                              >
+                                <Calendar className="size-3.5" />
+                                <span>Book a Call</span>
+                                <ArrowUpRight className="size-3.5" />
+                              </a>
+                            ) : null}
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
                   );
                 })}
