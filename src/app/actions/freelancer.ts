@@ -34,6 +34,7 @@ export async function upsertFreelancerProfileAction(input: {
   hourlyRate: number | string;
   availability: "AVAILABLE" | "BOOKED";
   introVideoUrl?: string;
+  avatarUrl?: string;
 }): Promise<ActionResult> {
   const authCheck = await requireFreelancerSession();
   if (!authCheck.ok) {
@@ -55,6 +56,7 @@ export async function upsertFreelancerProfileAction(input: {
     hourlyRate,
     availability,
     introVideoUrl,
+    avatarUrl,
   } = parsed.data;
 
   const skills = Array.from(
@@ -98,6 +100,7 @@ export async function upsertFreelancerProfileAction(input: {
         hourlyRate,
         availability,
         introVideoUrl: introVideoUrl ?? null,
+        avatarUrl: avatarUrl ?? null,
       },
       create: {
         userId: authCheck.userId,
@@ -108,6 +111,7 @@ export async function upsertFreelancerProfileAction(input: {
         hourlyRate,
         availability,
         introVideoUrl: introVideoUrl ?? null,
+        avatarUrl: avatarUrl ?? null,
       },
     });
   });
@@ -197,6 +201,7 @@ export async function updateInquiryStatusAction(input: {
   });
 
   revalidatePath("/dashboard/freelancer");
+  revalidatePath("/dashboard/freelancer/inquiries");
   revalidatePath("/dashboard/client");
 
   return { ok: true, message: `Inquiry marked as ${parsed.data.status}.` };

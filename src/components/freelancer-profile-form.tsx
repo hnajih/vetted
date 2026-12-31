@@ -3,13 +3,15 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Save, Video } from "lucide-react";
+import { ImageIcon, Save, Video } from "lucide-react";
 import type { Availability } from "@prisma/client";
 import {
   toggleAvailabilityAction,
   upsertFreelancerProfileAction,
 } from "@/app/actions/freelancer";
 import { getSafeVideoEmbedUrl } from "@/lib/video";
+import { FreelancerAvatar } from "@/components/freelancer-avatar";
+import { IntroVideoEmbed } from "@/components/intro-video-embed";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,6 +38,7 @@ export function FreelancerProfileForm({
     hourlyRate: number;
     availability: Availability;
     introVideoUrl: string;
+    avatarUrl: string;
   };
 }) {
   const router = useRouter();
@@ -58,6 +61,7 @@ export function FreelancerProfileForm({
   const [introVideoUrl, setIntroVideoUrl] = React.useState(
     initialData.introVideoUrl
   );
+  const [avatarUrl, setAvatarUrl] = React.useState(initialData.avatarUrl);
   const [error, setError] = React.useState<string | null>(null);
 
   const previewEmbedUrl = getSafeVideoEmbedUrl(introVideoUrl);
@@ -94,6 +98,7 @@ export function FreelancerProfileForm({
         hourlyRate,
         availability,
         introVideoUrl,
+        avatarUrl,
       });
 
       if (!res.ok) {
@@ -148,6 +153,33 @@ export function FreelancerProfileForm({
               {error}
             </div>
           )}
+
+          {/* Avatar URL + Live Preview */}
+          <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-muted/20 p-3.5 sm:flex-row sm:items-center">
+            <FreelancerAvatar
+              key={avatarUrl}
+              src={avatarUrl}
+              name={name || username || "Freelancer"}
+              className="size-14"
+              fallbackClassName="text-base"
+            />
+            <div className="flex-1 space-y-1.5">
+              <Label htmlFor="fp-avatar" className="flex items-center gap-1.5">
+                <ImageIcon className="size-3.5 text-muted-foreground" />
+                <span>Profile Photo URL (optional)</span>
+              </Label>
+              <Input
+                id="fp-avatar"
+                type="url"
+                value={avatarUrl}
+                onChange={(e) => setAvatarUrl(e.target.value)}
+                placeholder="https://example.com/your-photo.jpg"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Shown on directory cards and your public profile. Falls back to your initials if empty or unavailable.
+              </p>
+            </div>
+          </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-1.5">
@@ -243,15 +275,13 @@ export function FreelancerProfileForm({
               placeholder="https://www.loom.com/share/... or https://www.youtube.com/watch?v=..."
             />
             {previewEmbedUrl && (
-              <div className="mt-2 overflow-hidden rounded-xl border border-border/80 bg-black">
-                <div className="aspect-video max-h-64 w-full">
-                  <iframe
-                    src={previewEmbedUrl}
-                    title="Intro video preview"
-                    className="h-full w-full border-0"
-                    allowFullScreen
-                  />
-                </div>
+              <div className="pt-2">
+                <IntroVideoEmbed
+                  key={previewEmbedUrl}
+                  embedUrl={previewEmbedUrl}
+                  sourceUrl={introVideoUrl}
+                  title="Intro video preview"
+                />
               </div>
             )}
           </div>

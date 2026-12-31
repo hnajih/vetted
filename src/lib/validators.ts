@@ -85,6 +85,7 @@ export const freelancerProfileSchema = z.object({
         "Intro video must be a valid Loom (loom.com/share/...) or YouTube link",
     }
   ),
+  avatarUrl: optionalHttpUrl,
 });
 
 export const portfolioProjectSchema = z.object({
