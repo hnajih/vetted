@@ -1,0 +1,163 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  FREELANCER
+  CLIENT
+  ADMIN
+}
+
+enum Availability {
+  AVAILABLE
+  BOOKED
+}
+
+enum Platform {
+  UPWORK
+  FIVERR
+  OTHER
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ProjectVerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum InquiryStatus {
+  NEW
+  REPLIED
+  ARCHIVED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  emailVerified DateTime?
+  passwordHash  String?
+  name          String?
+  image         String?
+  role          Role      @default(FREELANCER)
+  createdAt     DateTime  @default(now())
+
+  accounts          Account[]
+  freelancerProfile FreelancerProfile?
+  clientProfile     ClientProfile?
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model FreelancerProfile {
+  id            String       @id @default(cuid())
+  userId        String       @unique
+  username      String       @unique
+  headline      String
+  bio           String       @db.Text
+  skills        String[]
+  hourlyRate    Int
+  availability  Availability @default(AVAILABLE)
+  introVideoUrl String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  user              User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verifications     VerificationRequest[]
+  portfolioProjects PortfolioProject[]
+  inquiries         Inquiry[]
+}
+
+model VerificationRequest {
+  id               String             @id @default(cuid())
+  freelancerId     String
+  platform         Platform
+  profileUrl       String
+  verificationCode String             @unique
+  status           VerificationStatus @default(PENDING)
+  rejectionReason  String?            @db.Text
+  createdAt        DateTime           @default(now())
+  reviewedAt       DateTime?
+
+  freelancer FreelancerProfile @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+
+  @@index([freelancerId, status])
+}
+
+model PortfolioProject {
+  id                 String                    @id @default(cuid())
+  freelancerId       String
+  title              String
+  problem            String                    @db.Text
+  solution           String                    @db.Text
+  outcome            String                    @db.Text
+  liveUrl            String?
+  thumbnailUrl       String?
+  proofUrl           String?
+  verificationStatus ProjectVerificationStatus @default(UNVERIFIED)
+  rejectionReason    String?                   @db.Text
+  createdAt          DateTime                  @default(now())
+  reviewedAt         DateTime?
+
+  freelancer FreelancerProfile @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+
+  @@index([freelancerId, verificationStatus])
+}
+
+model ClientProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  companyName String
+  websiteUrl  String?
+  linkedinUrl String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inquiries Inquiry[]
+}
+
+model Inquiry {
+  id           String        @id @default(cuid())
+  clientId     String
+  freelancerId String
+  budgetRange  String
+  timeline     String
+  scope        String        @db.Text
+  status       InquiryStatus @default(NEW)
+  createdAt    DateTime      @default(now())
+
+  client     ClientProfile     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  freelancer FreelancerProfile @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+
+  @@index([freelancerId, status])
+  @@index([clientId])
+}
