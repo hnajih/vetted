@@ -33,7 +33,7 @@ export default async function PublicFreelancerProfilePage({
   const { username } = await params;
 
   // SECURITY: Strictly select ONLY public fields.
-  // Never select user.email, user.passwordHash, or portfolioProjects.proofUrl!
+  // Never select user.email, user.passwordHash, bookingUrl, directContactEmail, or portfolioProjects.proofUrl!
   const profile = await prisma.freelancerProfile.findUnique({
     where: { username: username.toLowerCase() },
     select: {

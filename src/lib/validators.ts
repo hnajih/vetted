@@ -20,6 +20,21 @@ const optionalHttpUrl = z
     { message: "Must be a valid http:// or https:// URL" }
   );
 
+const optionalEmail = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .optional()
+  .or(z.literal(""))
+  .transform((v) => (v ? v : undefined))
+  .refine(
+    (val) => {
+      if (!val) return true;
+      return z.string().email().safeParse(val).success;
+    },
+    { message: "Enter a valid email address" }
+  );
+
 const requiredHttpUrl = z
   .string()
   .trim()
@@ -86,6 +101,8 @@ export const freelancerProfileSchema = z.object({
     }
   ),
   avatarUrl: optionalHttpUrl,
+  bookingUrl: optionalHttpUrl,
+  directContactEmail: optionalEmail,
 });
 
 export const portfolioProjectSchema = z.object({
@@ -159,7 +176,18 @@ export const inquirySchema = z.object({
 
 export const inquiryStatusSchema = z.object({
   inquiryId: z.string().trim().min(1),
-  status: z.enum(["NEW", "REPLIED", "ARCHIVED"]),
+  status: z.enum(["ARCHIVED"]),
+});
+
+export const respondToInquirySchema = z.object({
+  inquiryId: z.string().trim().min(1, "Inquiry ID is required"),
+  decision: z.enum(["ACCEPTED", "DECLINED"]),
+  freelancerNote: z
+    .string()
+    .trim()
+    .max(500, "Welcome note must be 500 characters or fewer")
+    .optional()
+    .transform((v) => (v ? v : undefined)),
 });
 
 export const adminReviewSchema = z

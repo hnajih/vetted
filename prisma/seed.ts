@@ -54,6 +54,7 @@ async function main() {
           availability: "AVAILABLE",
           introVideoUrl: "https://www.youtube.com/watch?v=M7lc1UVf-VE",
           avatarUrl: "https://i.pravatar.cc/256?img=47",
+          bookingUrl: "https://cal.com/elena-rostova/intro-call",
           verifications: {
             create: [
               {
@@ -138,6 +139,8 @@ async function main() {
           availability: "AVAILABLE",
           introVideoUrl: "https://www.loom.com/share/66a2b91e52e24d6f8b3c11d4a72f9c01",
           avatarUrl: "https://i.pravatar.cc/256?img=12",
+          bookingUrl: "https://calendly.com/marcus-chen-design/30min",
+          directContactEmail: "hello@marcuschen.design",
           verifications: {
             create: [
               {
@@ -198,7 +201,7 @@ async function main() {
   // 4. Freelancer 3: Priya Nair (Cloud Infrastructure & DevOps Architect)
   // Has 1 PENDING Upwork verification (great for testing default filter vs "Show All" toggle + Admin approval)
   // and 1 PENDING portfolio project
-  await prisma.user.create({
+  const priyaUser = await prisma.user.create({
     data: {
       email: "priya@vetted.dev",
       name: "Priya Nair",
@@ -253,6 +256,7 @@ async function main() {
         },
       },
     },
+    include: { freelancerProfile: true },
   });
 
   // 5. Client User: Alex Rivera (Acme Labs)
@@ -277,7 +281,8 @@ async function main() {
   if (
     alexClient.clientProfile &&
     elenaUser.freelancerProfile &&
-    marcusUser.freelancerProfile
+    marcusUser.freelancerProfile &&
+    priyaUser.freelancerProfile
   ) {
     await prisma.inquiry.createMany({
       data: [
@@ -289,6 +294,7 @@ async function main() {
           scope:
             "We are launching an enterprise analytics portal on Next.js App Router + PostgreSQL and need a principal engineer to architect multi-tenant RBAC, usage metering, and reporting dashboards.",
           status: "NEW",
+          createdAt: new Date("2026-12-30T15:00:00Z"),
         },
         {
           clientId: alexClient.clientProfile.id,
@@ -297,7 +303,22 @@ async function main() {
           timeline: "2–3 weeks",
           scope:
             "Looking for a design systems audit and dark-mode token overhaul across our core B2B analytics dashboard in Figma.",
-          status: "REPLIED",
+          status: "ACCEPTED",
+          freelancerNote:
+            "Excited about the Acme Labs analytics audit! Grab a 30-min kickoff slot on my Calendly or email over read-only Figma access ahead of our call.",
+          respondedAt: new Date("2026-12-29T18:30:00Z"),
+          createdAt: new Date("2026-12-29T12:00:00Z"),
+        },
+        {
+          clientId: alexClient.clientProfile.id,
+          freelancerId: priyaUser.freelancerProfile.id,
+          budgetRange: "$2,500 – $5,000",
+          timeline: "Immediate (Within 1 week)",
+          scope:
+            "Need an urgent SOC2 Kubernetes cluster readiness review before our Q1 enterprise security audit.",
+          status: "DECLINED",
+          respondedAt: new Date("2026-12-28T11:00:00Z"),
+          createdAt: new Date("2026-12-28T09:00:00Z"),
         },
       ],
     });

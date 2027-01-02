@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ImageIcon, Save, Video } from "lucide-react";
+import { Calendar, ImageIcon, Lock, Mail, Save, Video } from "lucide-react";
 import type { Availability } from "@prisma/client";
 import {
   toggleAvailabilityAction,
@@ -31,6 +31,7 @@ export function FreelancerProfileForm({
   initialData: {
     hasProfile: boolean;
     name: string;
+    accountEmail: string;
     username: string;
     headline: string;
     bio: string;
@@ -39,6 +40,8 @@ export function FreelancerProfileForm({
     availability: Availability;
     introVideoUrl: string;
     avatarUrl: string;
+    bookingUrl: string;
+    directContactEmail: string;
   };
 }) {
   const router = useRouter();
@@ -62,6 +65,10 @@ export function FreelancerProfileForm({
     initialData.introVideoUrl
   );
   const [avatarUrl, setAvatarUrl] = React.useState(initialData.avatarUrl);
+  const [bookingUrl, setBookingUrl] = React.useState(initialData.bookingUrl);
+  const [directContactEmail, setDirectContactEmail] = React.useState(
+    initialData.directContactEmail
+  );
   const [error, setError] = React.useState<string | null>(null);
 
   const previewEmbedUrl = getSafeVideoEmbedUrl(introVideoUrl);
@@ -99,6 +106,8 @@ export function FreelancerProfileForm({
         availability,
         introVideoUrl,
         avatarUrl,
+        bookingUrl,
+        directContactEmail,
       });
 
       if (!res.ok) {
@@ -284,6 +293,56 @@ export function FreelancerProfileForm({
                 />
               </div>
             )}
+          </div>
+
+          {/* Private Contact & Booking Link (Auto-revealed only on accepted inquiries) */}
+          <div className="space-y-3.5 rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                <Lock className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Private Contact &amp; Booking Handoff</span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                <strong>Never shown publicly</strong> on your profile or directory cards. These details are only revealed to a client after you accept their inquiry.
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="fp-booking-url" className="flex items-center gap-1.5">
+                  <Calendar className="size-3.5 text-muted-foreground" />
+                  <span>Booking Link (Cal.com / Calendly)</span>
+                </Label>
+                <Input
+                  id="fp-booking-url"
+                  type="url"
+                  value={bookingUrl}
+                  onChange={(e) => setBookingUrl(e.target.value)}
+                  placeholder="https://cal.com/your-handle/intro-call"
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Optional. Unlocks a direct &ldquo;Book a Call&rdquo; button for accepted clients.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="fp-contact-email" className="flex items-center gap-1.5">
+                  <Mail className="size-3.5 text-muted-foreground" />
+                  <span>Direct Contact Email</span>
+                </Label>
+                <Input
+                  id="fp-contact-email"
+                  type="email"
+                  value={directContactEmail}
+                  onChange={(e) => setDirectContactEmail(e.target.value)}
+                  placeholder={initialData.accountEmail || "you@studio.dev"}
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Optional override. Leave blank to share your account email
+                  {initialData.accountEmail ? ` (${initialData.accountEmail})` : ""} upon acceptance.
+                </p>
+              </div>
+            </div>
           </div>
 
           <div className="flex justify-end pt-2">

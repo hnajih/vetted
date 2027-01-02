@@ -19,9 +19,24 @@ export default async function FreelancerInquiriesPage() {
     where: { userId: session.user.id },
     select: {
       id: true,
+      bookingUrl: true,
+      directContactEmail: true,
+      user: {
+        select: {
+          email: true,
+        },
+      },
       inquiries: {
         orderBy: { createdAt: "desc" },
-        include: {
+        select: {
+          id: true,
+          budgetRange: true,
+          timeline: true,
+          scope: true,
+          status: true,
+          freelancerNote: true,
+          respondedAt: true,
+          createdAt: true,
           client: {
             select: {
               companyName: true,
@@ -61,12 +76,20 @@ export default async function FreelancerInquiriesPage() {
     );
   }
 
+  const sharedContact = {
+    email: profile.directContactEmail || profile.user.email,
+    isOverrideEmail: Boolean(profile.directContactEmail),
+    bookingUrl: profile.bookingUrl,
+  };
+
   const inquiries = profile.inquiries.map((inq) => ({
     id: inq.id,
     budgetRange: inq.budgetRange,
     timeline: inq.timeline,
     scope: inq.scope,
     status: inq.status,
+    freelancerNote: inq.freelancerNote,
+    respondedAt: inq.respondedAt ? inq.respondedAt.toISOString() : null,
     createdAt: inq.createdAt.toISOString(),
     client: {
       companyName: inq.client.companyName,
@@ -76,5 +99,10 @@ export default async function FreelancerInquiriesPage() {
     },
   }));
 
-  return <FreelancerInquiriesList inquiries={inquiries} />;
+  return (
+    <FreelancerInquiriesList
+      inquiries={inquiries}
+      sharedContact={sharedContact}
+    />
+  );
 }

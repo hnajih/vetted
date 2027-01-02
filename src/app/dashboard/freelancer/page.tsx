@@ -19,6 +19,7 @@ export default async function FreelancerDashboardPage() {
     where: { id: session.user.id },
     select: {
       name: true,
+      email: true,
       freelancerProfile: {
         select: {
           username: true,
@@ -29,6 +30,8 @@ export default async function FreelancerDashboardPage() {
           availability: true,
           introVideoUrl: true,
           avatarUrl: true,
+          bookingUrl: true,
+          directContactEmail: true,
           _count: {
             select: {
               inquiries: { where: { status: "NEW" } },
@@ -80,6 +83,7 @@ export default async function FreelancerDashboardPage() {
         initialData={{
           hasProfile: Boolean(fp),
           name: user?.name || "",
+          accountEmail: user?.email || "",
           username: fp?.username || defaultSlug,
           headline: fp?.headline || "",
           bio: fp?.bio || "",
@@ -88,6 +92,8 @@ export default async function FreelancerDashboardPage() {
           availability: fp?.availability ?? "AVAILABLE",
           introVideoUrl: fp?.introVideoUrl || "",
           avatarUrl: fp?.avatarUrl || "",
+          bookingUrl: fp?.bookingUrl || "",
+          directContactEmail: fp?.directContactEmail || "",
         }}
       />
     </div>

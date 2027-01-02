@@ -48,6 +48,8 @@ function renderEmailLayout({
   bodyHtml,
   ctaLabel,
   ctaUrl,
+  secondaryLinkLabel,
+  secondaryLinkUrl,
   footerNote,
 }: {
   preheader: string;
@@ -57,6 +59,8 @@ function renderEmailLayout({
   bodyHtml: string;
   ctaLabel: string;
   ctaUrl: string;
+  secondaryLinkLabel?: string;
+  secondaryLinkUrl?: string;
   footerNote?: string;
 }): string {
   const badgeStyles =
@@ -104,6 +108,11 @@ function renderEmailLayout({
                   </a>
                 </div>
                 ${
+                  secondaryLinkLabel && secondaryLinkUrl
+                    ? `<p style="margin:12px 0 0 0;font-size:12px;line-height:1.5;"><a href="${escapeHtml(secondaryLinkUrl)}" style="color:#18181b;font-weight:500;text-decoration:underline;">${escapeHtml(secondaryLinkLabel)}</a></p>`
+                    : ""
+                }
+                ${
                   footerNote
                     ? `<p style="margin:18px 0 0 0;font-size:12px;line-height:1.5;color:#71717a;">${escapeHtml(footerNote)}</p>`
                     : ""
@@ -133,11 +142,13 @@ export async function sendTransactionalEmail({
   subject,
   html,
   text,
+  replyTo,
 }: {
   to: string;
   subject: string;
   html: string;
   text: string;
+  replyTo?: string;
 }): Promise<void> {
   const from = getEmailFrom();
   const apiKey = process.env.RESEND_API_KEY?.trim();
@@ -148,9 +159,10 @@ export async function sendTransactionalEmail({
         [
           "",
           "================ [EMAIL DEV FALLBACK] ================",
-          `From:    ${from}`,
-          `To:      ${to}`,
-          `Subject: ${subject}`,
+          `From:     ${from}`,
+          `To:       ${to}`,
+          ...(replyTo ? [`Reply-To: ${replyTo}`] : []),
+          `Subject:  ${subject}`,
           "--- Body (Text) ---",
           text,
           "--- Body (HTML) ---",
@@ -166,6 +178,7 @@ export async function sendTransactionalEmail({
     const { error } = await resend.emails.send({
       from,
       to,
+      ...(replyTo ? { replyTo } : {}),
       subject,
       html,
       text,
@@ -541,3 +554,113 @@ export async function sendNewVerificationRequestAdminAlertEmail(params: {
     );
   }
 }
+
+/**
+ * 5. Inquiry Accepted -> Client
+ * Reveals the freelancer's direct contact email, optional booking URL, and optional welcome note.
+ */
+export async function sendInquiryAcceptedEmail(params: {
+  to: string;
+  clientName?: string | null;
+  companyName: string;
+  freelancerName: string;
+  contactEmail: string;
+  bookingUrl?: string | null;
+  freelancerNote?: string | null;
+}): Promise<void> {
+  try {
+    const appUrl = getAppUrl();
+    const clientDashboardUrl = `${appUrl}/dashboard/client`;
+    const greetingName = params.clientName?.trim() || params.companyName;
+    const note = params.freelancerNote?.trim() || null;
+    const bookingUrl = params.bookingUrl?.trim() || null;
+    const subject = `${params.freelancerName} accepted your inquiry on Vetted`;
+
+    const noteHtml = note
+      ? `
+      <div style="background-color:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
+        <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;color:#047857;margin-bottom:4px;">
+          Note from ${escapeHtml(params.freelancerName)}
+        </div>
+        <p style="margin:0;font-size:13px;line-height:1.55;color:#064e3b;white-space:pre-line;">
+          &ldquo;${escapeHtml(note)}&rdquo;
+        </p>
+      </div>`
+      : "";
+
+    const bodyHtml = `
+      <p style="margin:0 0 14px 0;">Hi ${escapeHtml(greetingName)},</p>
+      <p style="margin:0 0 16px 0;">
+        <strong>${escapeHtml(params.freelancerName)}</strong> accepted your direct project inquiry and unlocked their off-platform contact details so you can connect directly with zero platform fees.
+      </p>
+      ${noteHtml}
+      <div style="background-color:#fafafa;border:1px solid #e4e4e7;border-radius:10px;padding:16px;margin-bottom:16px;">
+        <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;color:#71717a;margin-bottom:8px;">
+          Unlocked Direct Contact
+        </div>
+        <div style="font-size:13px;color:#18181b;margin-bottom:${bookingUrl ? "8px" : "0"};">
+          <strong>Direct Email:</strong>
+          <a href="mailto:${escapeHtml(params.contactEmail)}" style="color:#047857;font-weight:600;text-decoration:underline;">
+            ${escapeHtml(params.contactEmail)}
+          </a>
+        </div>
+        ${
+          bookingUrl
+            ? `<div style="font-size:13px;color:#18181b;">
+          <strong>Booking Link:</strong>
+          <a href="${escapeHtml(bookingUrl)}" style="color:#047857;font-weight:600;text-decoration:underline;">
+            ${escapeHtml(bookingUrl)}
+          </a>
+        </div>`
+            : ""
+        }
+      </div>
+      <p style="margin:0;">
+        You can reply directly to this email${bookingUrl ? ", book a call using the button below," : ""} or view your unlocked contact card anytime in your Client Dashboard.
+      </p>
+    `;
+
+    const html = renderEmailLayout({
+      preheader: `${params.freelancerName} accepted your inquiry and shared their direct contact details.`,
+      badgeText: "Inquiry Accepted",
+      badgeTone: "emerald",
+      heading: `${params.freelancerName} accepted your inquiry`,
+      bodyHtml,
+      ctaLabel: bookingUrl
+        ? `Book a Call with ${params.freelancerName}`
+        : "Open Client Dashboard",
+      ctaUrl: bookingUrl || clientDashboardUrl,
+      ...(bookingUrl
+        ? {
+            secondaryLinkLabel: "View unlocked contact in Client Dashboard →",
+            secondaryLinkUrl: clientDashboardUrl,
+          }
+        : {}),
+      footerNote:
+        "Vetted charges 0% commission — coordinate scope, contracts, and billing directly with your freelancer.",
+    });
+
+    const text = [
+      `Hi ${greetingName},`,
+      "",
+      `${params.freelancerName} accepted your direct project inquiry on Vetted and shared their direct contact details.`,
+      ...(note ? ["", `Note from ${params.freelancerName}:`, `"${note}"`] : []),
+      "",
+      `Direct Email: ${params.contactEmail}`,
+      ...(bookingUrl ? [`Book a Call: ${bookingUrl}`] : []),
+      "",
+      `View in your Client Dashboard: ${clientDashboardUrl}`,
+    ].join("\n");
+
+    await sendTransactionalEmail({
+      to: params.to,
+      replyTo: params.contactEmail,
+      subject,
+      html,
+      text,
+    });
+  } catch (err) {
+    console.error("[EMAIL ERROR] sendInquiryAcceptedEmail failed:", err);
+  }
+}
+

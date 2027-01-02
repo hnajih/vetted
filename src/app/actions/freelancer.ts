@@ -7,9 +7,13 @@ import {
   freelancerProfileSchema,
   inquiryStatusSchema,
   portfolioProjectSchema,
+  respondToInquirySchema,
   verificationRequestSchema,
 } from "@/lib/validators";
-import { sendNewVerificationRequestAdminAlertEmail } from "@/lib/email";
+import {
+  sendInquiryAcceptedEmail,
+  sendNewVerificationRequestAdminAlertEmail,
+} from "@/lib/email";
 import type { ActionResult } from "@/app/actions/auth";
 
 async function requireFreelancerSession(): Promise<
@@ -35,6 +39,8 @@ export async function upsertFreelancerProfileAction(input: {
   availability: "AVAILABLE" | "BOOKED";
   introVideoUrl?: string;
   avatarUrl?: string;
+  bookingUrl?: string;
+  directContactEmail?: string;
 }): Promise<ActionResult> {
   const authCheck = await requireFreelancerSession();
   if (!authCheck.ok) {
@@ -57,6 +63,8 @@ export async function upsertFreelancerProfileAction(input: {
     availability,
     introVideoUrl,
     avatarUrl,
+    bookingUrl,
+    directContactEmail,
   } = parsed.data;
 
   const skills = Array.from(
@@ -101,6 +109,8 @@ export async function upsertFreelancerProfileAction(input: {
         availability,
         introVideoUrl: introVideoUrl ?? null,
         avatarUrl: avatarUrl ?? null,
+        bookingUrl: bookingUrl ?? null,
+        directContactEmail: directContactEmail ?? null,
       },
       create: {
         userId: authCheck.userId,
@@ -112,11 +122,15 @@ export async function upsertFreelancerProfileAction(input: {
         availability,
         introVideoUrl: introVideoUrl ?? null,
         avatarUrl: avatarUrl ?? null,
+        bookingUrl: bookingUrl ?? null,
+        directContactEmail: directContactEmail ?? null,
       },
     });
   });
 
   revalidatePath("/dashboard/freelancer");
+  revalidatePath("/dashboard/freelancer/inquiries");
+  revalidatePath("/dashboard/client");
   revalidatePath("/explore");
   revalidatePath(`/u/${username}`);
   revalidatePath("/");
@@ -165,7 +179,7 @@ export async function toggleAvailabilityAction(
 
 export async function updateInquiryStatusAction(input: {
   inquiryId: string;
-  status: "NEW" | "REPLIED" | "ARCHIVED";
+  status: "ARCHIVED";
 }): Promise<ActionResult> {
   const authCheck = await requireFreelancerSession();
   if (!authCheck.ok) {
@@ -204,7 +218,134 @@ export async function updateInquiryStatusAction(input: {
   revalidatePath("/dashboard/freelancer/inquiries");
   revalidatePath("/dashboard/client");
 
-  return { ok: true, message: `Inquiry marked as ${parsed.data.status}.` };
+  return { ok: true, message: "Inquiry archived." };
+}
+
+export async function respondToInquiryAction(input: {
+  inquiryId: string;
+  decision: "ACCEPTED" | "DECLINED";
+  freelancerNote?: string;
+}): Promise<ActionResult> {
+  const authCheck = await requireFreelancerSession();
+  if (!authCheck.ok) {
+    return { ok: false, error: authCheck.error };
+  }
+
+  const parsed = respondToInquirySchema.safeParse(input);
+  if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0];
+    return { ok: false, error: firstIssue?.message || "Invalid inquiry response." };
+  }
+
+  const { inquiryId, decision, freelancerNote } = parsed.data;
+
+  const profile = await prisma.freelancerProfile.findUnique({
+    where: { userId: authCheck.userId },
+    select: {
+      id: true,
+      username: true,
+      bookingUrl: true,
+      directContactEmail: true,
+      user: {
+        select: {
+          name: true,
+          email: true,
+        },
+      },
+    },
+  });
+
+  if (!profile) {
+    return { ok: false, error: "Freelancer profile not found." };
+  }
+
+  const inquiry = await prisma.inquiry.findUnique({
+    where: { id: inquiryId },
+    select: {
+      id: true,
+      freelancerId: true,
+      status: true,
+      client: {
+        select: {
+          companyName: true,
+          user: {
+            select: {
+              name: true,
+              email: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!inquiry || inquiry.freelancerId !== profile.id) {
+    return { ok: false, error: "Inquiry not found." };
+  }
+
+  if (inquiry.status !== "NEW") {
+    return {
+      ok: false,
+      error: "This inquiry has already been responded to.",
+    };
+  }
+
+  const noteToSave =
+    decision === "ACCEPTED" ? (freelancerNote ?? null) : null;
+
+  const updated = await prisma.inquiry.updateMany({
+    where: {
+      id: inquiry.id,
+      freelancerId: profile.id,
+      status: "NEW",
+    },
+    data: {
+      status: decision,
+      freelancerNote: noteToSave,
+      respondedAt: new Date(),
+    },
+  });
+
+  if (updated.count === 0) {
+    return {
+      ok: false,
+      error: "This inquiry has already been responded to.",
+    };
+  }
+
+  if (decision === "ACCEPTED") {
+    const freelancerName = profile.user.name || `@${profile.username}`;
+    const contactEmail = profile.directContactEmail || profile.user.email;
+
+    try {
+      await sendInquiryAcceptedEmail({
+        to: inquiry.client.user.email,
+        clientName: inquiry.client.user.name,
+        companyName: inquiry.client.companyName,
+        freelancerName,
+        contactEmail,
+        bookingUrl: profile.bookingUrl,
+        freelancerNote: noteToSave,
+      });
+    } catch (err) {
+      console.error(
+        "[EMAIL TRIGGER ERROR] Failed after respondToInquiryAction:",
+        err
+      );
+    }
+  }
+
+  revalidatePath("/dashboard/freelancer");
+  revalidatePath("/dashboard/freelancer/inquiries");
+  revalidatePath("/dashboard/client");
+
+  return {
+    ok: true,
+    message:
+      decision === "ACCEPTED"
+        ? "Inquiry accepted! Your contact details have been revealed to the client."
+        : "Inquiry declined.",
+  };
 }
 
 export async function savePortfolioProjectAction(input: {
@@ -504,7 +645,7 @@ export async function submitVerificationRequestAction(input: {
   const { platform, profileUrl, verificationCode } = parsed.data;
 
   // Ensure code uniqueness; regenerate fallback if collision
-  let finalCode = verificationCode;
+  const finalCode = verificationCode;
   const codeExists = await prisma.verificationRequest.findUnique({
     where: { verificationCode: finalCode },
     select: { id: true },
